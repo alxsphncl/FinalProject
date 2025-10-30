@@ -1,24 +1,41 @@
 <?php
+include 'db_connect.php';
 session_start();
 
-$message = "";
+$error = "";
+$welcome = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = trim($_POST['username']);
-    $password = trim($_POST['password']);
+    $password = $_POST['password'];
 
-    if (isset($_SESSION['registered_user'])) {
-        $user = $_SESSION['registered_user'];
-        if ($username === $user['username'] && $password === $user['password']) {
-            $message = "👋 Welcome back, " . htmlspecialchars($user['fullname']) . "!";
-        } else {
-            $message = "❌ Invalid username or password.";
-        }
+    if (empty($username) || empty($password)) {
+        $error = "Please fill in both fields.";
     } else {
-        $message = "⚠️ No registered user found. Please register first.";
+        $stmt = $conn->prepare("SELECT * FROM users WHERE username = ?");
+        $stmt->bind_param("s", $username);
+        $stmt->execute();
+        $result = $stmt->get_result();
+
+        if ($result->num_rows === 1) {
+            $user = $result->fetch_assoc();
+
+            if (password_verify($password, $user['password'])) {
+                $_SESSION['username'] = $user['username'];
+                // UPDATED: use 'full_name' column from DB
+                $welcome = "Welcome, " . htmlspecialchars($user['full_name']) . "! 🎉";
+            } else {
+                $error = "Invalid password.";
+            }
+        } else {
+            $error = "Username not found.";
+        }
+
+        $stmt->close();
     }
 }
 ?>
+
 
 <!DOCTYPE html>
 <html lang="en">
@@ -33,14 +50,15 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <div class="bg-white shadow-2xl rounded-2xl p-8 w-full max-w-md border border-green-200">
         <h2 class="text-3xl font-bold text-center text-green-700 mb-6">ECOnnect Login</h2>
 
-        <?php if (!empty($message)): ?>
-            <p class="text-center text-sm p-2 rounded-md mb-3 
-                <?php echo (strpos($message, 'Welcome') !== false) ? 'bg-green-50 text-green-700 border border-green-300' : 'bg-red-50 text-red-600'; ?>">
-                <?php echo $message; ?>
+        <?php if ($error): ?>
+            <p class="text-red-600 bg-red-50 p-2 rounded-md mb-3 text-sm text-center font-medium"><?php echo $error; ?></p>
+        <?php elseif ($welcome): ?>
+            <p class="text-green-700 bg-green-50 p-3 rounded-md mb-3 text-center font-semibold border border-green-300">
+                <?php echo $welcome; ?>
             </p>
         <?php endif; ?>
 
-        <form method="POST" class="space-y-4">
+        <form action="" method="POST" class="space-y-4">
             <div>
                 <label class="block text-gray-700 text-sm font-medium">Username</label>
                 <input type="text" name="username" required class="w-full p-2 border border-green-300 rounded-lg">
@@ -56,8 +74,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </button>
 
             <p class="text-center text-sm text-gray-600 mt-3">
-                Don’t have an account? 
-                <a href="Register.php" class="text-green-600 font-medium hover:underline">Register here</a>.
+                Don’t have an account? <a href="Registration.php" class="text-green-600 font-medium hover:underline">Register here</a>.
             </p>
         </form>
     </div>
