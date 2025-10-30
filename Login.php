@@ -1,10 +1,10 @@
 <?php
-include 'db_connect.php';
 session_start();
+include 'db_connect.php'; // your existing database connection
 
 $error = "";
-$welcome = "";
 
+// Handle login
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $username = trim($_POST['username']);
     $password = $_POST['password'];
@@ -19,43 +19,40 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         if ($result->num_rows === 1) {
             $user = $result->fetch_assoc();
-
             if (password_verify($password, $user['password'])) {
+                // Store info in session
                 $_SESSION['username'] = $user['username'];
-                // UPDATED: use 'full_name' column from DB
-                $welcome = "Welcome, " . htmlspecialchars($user['full_name']) . "! 🎉";
+                $_SESSION['full_name'] = $user['full_name'];
+                $_SESSION['user_id'] = $user['id'];
+
+                header("Location: Dashboard.php");
+                exit();
             } else {
                 $error = "Invalid password.";
             }
         } else {
             $error = "Username not found.";
         }
-
         $stmt->close();
     }
 }
+$conn->close();
 ?>
-
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ECOnnect | Login</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECOnnect | Login</title>
+<script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-green-50 flex items-center justify-center min-h-screen">
-
     <div class="bg-white shadow-2xl rounded-2xl p-8 w-full max-w-md border border-green-200">
         <h2 class="text-3xl font-bold text-center text-green-700 mb-6">ECOnnect Login</h2>
 
-        <?php if ($error): ?>
+        <?php if (!empty($error)): ?>
             <p class="text-red-600 bg-red-50 p-2 rounded-md mb-3 text-sm text-center font-medium"><?php echo $error; ?></p>
-        <?php elseif ($welcome): ?>
-            <p class="text-green-700 bg-green-50 p-3 rounded-md mb-3 text-center font-semibold border border-green-300">
-                <?php echo $welcome; ?>
-            </p>
         <?php endif; ?>
 
         <form action="" method="POST" class="space-y-4">
@@ -78,6 +75,5 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             </p>
         </form>
     </div>
-
 </body>
 </html>
